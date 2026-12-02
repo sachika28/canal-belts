@@ -10,6 +10,7 @@ import {
 import {
   LOGICAL_WIDTH,
   LOGICAL_HEIGHT,
+  getViewportTransform,
   createRenderState,
   advanceRenderState,
   renderGame,
@@ -54,19 +55,19 @@ let simMultiplier = 1;
 let accumulator = 0;
 let lastFrameMs = performance.now();
 let overlayShown = false;
-let currentDpr = 1;
+let viewport = { cssW: LOGICAL_WIDTH, cssH: LOGICAL_HEIGHT, dpr: 1 };
 
 function syncCanvasDpr() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  if (
-    dpr !== currentDpr ||
-    canvas.width !== Math.round(LOGICAL_WIDTH * dpr) ||
-    canvas.height !== Math.round(LOGICAL_HEIGHT * dpr)
-  ) {
-    currentDpr = dpr;
-    canvas.width = Math.round(LOGICAL_WIDTH * dpr);
-    canvas.height = Math.round(LOGICAL_HEIGHT * dpr);
+  const cssW = Math.max(1, canvas.clientWidth || LOGICAL_WIDTH);
+  const cssH = Math.max(1, canvas.clientHeight || LOGICAL_HEIGHT);
+  const targetW = Math.round(cssW * dpr);
+  const targetH = Math.round(cssH * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
   }
+  viewport = { cssW, cssH, dpr };
 }
 
 function saveSolved(levelId) {
@@ -233,9 +234,10 @@ function showResultOverlay() {
 
 function canvasLogicalPoint(e) {
   const rect = canvas.getBoundingClientRect();
+  const { scale, ox, oy } = getViewportTransform(rect.width, rect.height);
   return {
-    x: ((e.clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
-    y: ((e.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
+    x: (e.clientX - rect.left - ox) / scale,
+    y: (e.clientY - rect.top - oy) / scale,
   };
 }
 
@@ -318,7 +320,7 @@ function loop(nowMs) {
     advanceRenderState(renderState, simState, rawDt);
   }
 
-  renderGame(ctx, simState, LEVELS[currentLevelIndex], renderState, currentDpr);
+  renderGame(ctx, simState, LEVELS[currentLevelIndex], renderState, viewport);
   updateTelemetry();
 
   if (simState.status !== 'running' && !overlayShown) {

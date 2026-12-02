@@ -101,15 +101,34 @@ function spawnBurst(renderState, x, y, color, count, maxSpeed) {
   }
 }
 
+export function getViewportTransform(cssW, cssH) {
+  const safeW = Math.max(1, cssW);
+  const safeH = Math.max(1, cssH);
+  const scale = Math.min(safeW / LOGICAL_WIDTH, safeH / LOGICAL_HEIGHT);
+  return {
+    scale,
+    ox: (safeW - LOGICAL_WIDTH * scale) / 2,
+    oy: (safeH - LOGICAL_HEIGHT * scale) / 2,
+  };
+}
+
 /**
- * Draw the complete canal lockyard frame onto the logical 1000x560 canvas.
+ * Draw the complete canal lockyard frame onto a full-bleed canvas viewport.
  */
-export function renderGame(ctx, simState, level, renderState, dpr = 1) {
+export function renderGame(ctx, simState, level, renderState, viewport = {}) {
+  const cssW = viewport.cssW || LOGICAL_WIDTH;
+  const cssH = viewport.cssH || LOGICAL_HEIGHT;
+  const dpr = viewport.dpr || 1;
+  const { scale, ox, oy } = getViewportTransform(cssW, cssH);
+
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  ctx.clearRect(0, 0, cssW, cssH);
 
-  drawBackdrop(ctx, LOGICAL_WIDTH, LOGICAL_HEIGHT, renderState.pulseTime);
+  drawBackdrop(ctx, cssW, cssH, renderState.pulseTime);
+
+  ctx.translate(ox, oy);
+  ctx.scale(scale, scale);
 
   const { belts, gatesByBelt } = simState.prepared;
 

@@ -1040,15 +1040,34 @@ function spawnBurst(renderState, x, y, color, count, maxSpeed) {
   }
 }
 
+function getViewportTransform(cssW, cssH) {
+  const safeW = Math.max(1, cssW);
+  const safeH = Math.max(1, cssH);
+  const scale = Math.min(safeW / LOGICAL_WIDTH, safeH / LOGICAL_HEIGHT);
+  return {
+    scale,
+    ox: (safeW - LOGICAL_WIDTH * scale) / 2,
+    oy: (safeH - LOGICAL_HEIGHT * scale) / 2,
+  };
+}
+
 /**
- * Draw the complete canal lockyard frame onto the logical 1000x560 canvas.
+ * Draw the complete canal lockyard frame onto a full-bleed canvas viewport.
  */
-function renderGame(ctx, simState, level, renderState, dpr = 1) {
+function renderGame(ctx, simState, level, renderState, viewport = {}) {
+  const cssW = viewport.cssW || LOGICAL_WIDTH;
+  const cssH = viewport.cssH || LOGICAL_HEIGHT;
+  const dpr = viewport.dpr || 1;
+  const { scale, ox, oy } = getViewportTransform(cssW, cssH);
+
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  ctx.clearRect(0, 0, cssW, cssH);
 
-  drawBackdrop(ctx, LOGICAL_WIDTH, LOGICAL_HEIGHT, renderState.pulseTime);
+  drawBackdrop(ctx, cssW, cssH, renderState.pulseTime);
+
+  ctx.translate(ox, oy);
+  ctx.scale(scale, scale);
 
   const { belts, gatesByBelt } = simState.prepared;
 
@@ -1678,19 +1697,19 @@ let simMultiplier = 1;
 let accumulator = 0;
 let lastFrameMs = performance.now();
 let overlayShown = false;
-let currentDpr = 1;
+let viewport = { cssW: LOGICAL_WIDTH, cssH: LOGICAL_HEIGHT, dpr: 1 };
 
 function syncCanvasDpr() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  if (
-    dpr !== currentDpr ||
-    canvas.width !== Math.round(LOGICAL_WIDTH * dpr) ||
-    canvas.height !== Math.round(LOGICAL_HEIGHT * dpr)
-  ) {
-    currentDpr = dpr;
-    canvas.width = Math.round(LOGICAL_WIDTH * dpr);
-    canvas.height = Math.round(LOGICAL_HEIGHT * dpr);
+  const cssW = Math.max(1, canvas.clientWidth || LOGICAL_WIDTH);
+  const cssH = Math.max(1, canvas.clientHeight || LOGICAL_HEIGHT);
+  const targetW = Math.round(cssW * dpr);
+  const targetH = Math.round(cssH * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
   }
+  viewport = { cssW, cssH, dpr };
 }
 
 function saveSolved(levelId) {
@@ -1857,9 +1876,10 @@ function showResultOverlay() {
 
 function canvasLogicalPoint(e) {
   const rect = canvas.getBoundingClientRect();
+  const { scale, ox, oy } = getViewportTransform(rect.width, rect.height);
   return {
-    x: ((e.clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
-    y: ((e.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
+    x: (e.clientX - rect.left - ox) / scale,
+    y: (e.clientY - rect.top - oy) / scale,
   };
 }
 
@@ -1942,7 +1962,7 @@ function loop(nowMs) {
     advanceRenderState(renderState, simState, rawDt);
   }
 
-  renderGame(ctx, simState, LEVELS[currentLevelIndex], renderState, currentDpr);
+  renderGame(ctx, simState, LEVELS[currentLevelIndex], renderState, viewport);
   updateTelemetry();
 
   if (simState.status !== 'running' && !overlayShown) {
