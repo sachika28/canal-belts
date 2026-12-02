@@ -24,7 +24,7 @@ A 10-level data-driven conveyor confluence and floodgate puzzle game with a shar
 
 ## Running Locally
 
-Because the app uses native ES modules (`<script type="module">`), serve the directory over HTTP rather than opening `index.html` directly via `file://`:
+You can open `index.html` directly in your browser (`file://`)—`npm run build` generates `src/bundle.js` so no server is required—or serve the directory over HTTP:
 
 ```bash
 npx serve .
