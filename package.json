@@ -1,0 +1,10 @@
+{
+  "name": "canal-belts",
+  "version": "1.0.0",
+  "description": "Canal Belts — 10-level conveyor merge & floodgate puzzle game with deterministic headless verification",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "verify": "node scripts/build.js"
+  }
+}

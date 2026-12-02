@@ -1,0 +1,275 @@
+import { LEVELS } from './levels.js';
+import {
+  DT,
+  DIAL_SPEEDS,
+  DIAL_LABELS,
+  createSimState,
+  setDial,
+  stepSim,
+} from './sim.js';
+import {
+  createRenderState,
+  advanceRenderState,
+  renderGame,
+  findBeltAtPoint,
+} from './renderer.js';
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const levelStripEl = document.getElementById('levelStrip');
+const levelBadgeEl = document.getElementById('levelBadge');
+const levelNameEl = document.getElementById('levelName');
+const levelLessonEl = document.getElementById('levelLesson');
+const statTimeEl = document.getElementById('statTime');
+const statCratesEl = document.getElementById('statCrates');
+const statStatusEl = document.getElementById('statStatus');
+const dialDeckEl = document.getElementById('dialDeck');
+
+const btnPlayPause = document.getElementById('btnPlayPause');
+const btnSpeed = document.getElementById('btnSpeed');
+const btnReset = document.getElementById('btnReset');
+
+const overlayEl = document.getElementById('resultOverlay');
+const overlayTagEl = document.getElementById('overlayTag');
+const overlayTitleEl = document.getElementById('overlayTitle');
+const overlayDescEl = document.getElementById('overlayDesc');
+const btnOverlayRetry = document.getElementById('btnOverlayRetry');
+const btnOverlayNext = document.getElementById('btnOverlayNext');
+
+const SOLVED_KEY = 'canal-belts-solved-v1';
+const solvedSet = new Set(JSON.parse(localStorage.getItem(SOLVED_KEY) || '[]'));
+
+let currentLevelIndex = 0;
+let simState = null;
+let renderState = createRenderState();
+let paused = false;
+let simMultiplier = 1;
+let accumulator = 0;
+let lastFrameMs = performance.now();
+let overlayShown = false;
+
+function saveSolved(levelId) {
+  solvedSet.add(levelId);
+  try {
+    localStorage.setItem(SOLVED_KEY, JSON.stringify([...solvedSet]));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function buildLevelStrip() {
+  levelStripEl.innerHTML = '';
+  LEVELS.forEach((lvl, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'lvl-pill';
+    if (idx === currentLevelIndex) btn.classList.add('active');
+    if (solvedSet.has(lvl.id)) btn.classList.add('solved');
+    btn.textContent = String(lvl.id);
+    btn.title = `${lvl.id}. ${lvl.name}`;
+    btn.addEventListener('click', () => loadLevel(idx));
+    levelStripEl.appendChild(btn);
+  });
+}
+
+function buildDialDeck(level) {
+  dialDeckEl.innerHTML = '';
+  level.dials.forEach((dial, dIdx) => {
+    const card = document.createElement('div');
+    card.className = 'dial-card';
+    card.dataset.dialIndex = String(dIdx);
+
+    const header = document.createElement('div');
+    header.className = 'dial-header';
+
+    const title = document.createElement('span');
+    title.className = 'dial-title';
+    title.innerHTML = `<span class="dial-key">${dIdx + 1}</span> ${dial.label}`;
+
+    const readout = document.createElement('span');
+    readout.className = 'dial-speed-readout';
+    readout.id = `dial-readout-${dIdx}`;
+
+    header.appendChild(title);
+    header.appendChild(readout);
+
+    const stops = document.createElement('div');
+    stops.className = 'dial-stops';
+
+    for (let v = 0; v < DIAL_SPEEDS.length; v++) {
+      const btn = document.createElement('button');
+      btn.className = v === 0 ? 'stop-btn stop-zero' : 'stop-btn';
+      btn.textContent = String(v);
+      btn.title = DIAL_LABELS[v];
+      btn.dataset.value = String(v);
+      btn.addEventListener('click', () => applyDialChange(dIdx, v));
+      stops.appendChild(btn);
+    }
+
+    card.appendChild(header);
+    card.appendChild(stops);
+    dialDeckEl.appendChild(card);
+  });
+  syncDialUI();
+}
+
+function syncDialUI() {
+  const cards = dialDeckEl.querySelectorAll('.dial-card');
+  cards.forEach((card, dIdx) => {
+    const val = simState.dials[dIdx];
+    const readout = card.querySelector('.dial-speed-readout');
+    readout.textContent = `${DIAL_SPEEDS[val]} u/s`;
+    card.querySelectorAll('.stop-btn').forEach((btn) => {
+      const bVal = Number(btn.dataset.value);
+      btn.classList.toggle('active', bVal === val);
+    });
+  });
+}
+
+function applyDialChange(dialIndex, value) {
+  if (!simState || simState.status !== 'running') return;
+  setDial(simState, dialIndex, value);
+  syncDialUI();
+}
+
+function loadLevel(index) {
+  currentLevelIndex = Math.max(0, Math.min(LEVELS.length - 1, index));
+  const level = LEVELS[currentLevelIndex];
+  simState = createSimState(level);
+  renderState = createRenderState();
+  paused = false;
+  accumulator = 0;
+  overlayShown = false;
+  overlayEl.classList.add('hidden');
+
+  levelBadgeEl.textContent = `Level ${level.id} / ${LEVELS.length}`;
+  levelNameEl.textContent = level.name;
+  levelLessonEl.textContent = level.lesson;
+  btnPlayPause.textContent = 'Pause';
+
+  buildLevelStrip();
+  buildDialDeck(level);
+  updateTelemetry();
+}
+
+function updateTelemetry() {
+  statTimeEl.textContent = `${simState.time.toFixed(1)}s`;
+  statCratesEl.textContent = `${simState.deliveredCount} / ${simState.totalCrates}`;
+  if (simState.status === 'won') {
+    statStatusEl.textContent = 'Clear';
+    statStatusEl.style.color = '#38c97a';
+  } else if (simState.status === 'failed') {
+    statStatusEl.textContent = 'Jam / Collision';
+    statStatusEl.style.color = '#ef5350';
+  } else if (paused) {
+    statStatusEl.textContent = 'Paused';
+    statStatusEl.style.color = '#f0b44c';
+  } else {
+    statStatusEl.textContent = 'Running';
+    statStatusEl.style.color = '#4fc3f7';
+  }
+}
+
+function showResultOverlay() {
+  overlayShown = true;
+  const level = LEVELS[currentLevelIndex];
+  if (simState.status === 'won') {
+    saveSolved(level.id);
+    buildLevelStrip();
+    const minSlack = Math.min(simState.minCrateSlack, simState.minGateSlack);
+    const slackText = Number.isFinite(minSlack)
+      ? ` Minimum clearance slack: ${minSlack.toFixed(2)}s.`
+      : '';
+    overlayTagEl.textContent = 'CHANNEL CLEAR';
+    overlayTagEl.className = 'overlay-tag win';
+    overlayTitleEl.textContent = `${level.name} Complete`;
+    overlayDescEl.textContent = `All ${simState.totalCrates} crates delivered in ${simState.time.toFixed(
+      1
+    )}s.${slackText}`;
+    btnOverlayNext.style.display =
+      currentLevelIndex < LEVELS.length - 1 ? 'inline-block' : 'none';
+  } else {
+    overlayTagEl.textContent = 'FLOW BLOCKED';
+    overlayTagEl.className = 'overlay-tag fail';
+    overlayTitleEl.textContent = 'Collision Detected';
+    overlayDescEl.textContent =
+      simState.failReason?.message || 'Crates collided on the canal.';
+    btnOverlayNext.style.display = 'none';
+  }
+  overlayEl.classList.remove('hidden');
+}
+
+// Canvas click cycles the clicked belt's dial (0 -> 1 -> 2 -> 3 -> 0)
+canvas.addEventListener('click', (e) => {
+  if (!simState || simState.status !== 'running') return;
+  const rect = canvas.getBoundingClientRect();
+  const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+  const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+  const belt = findBeltAtPoint(simState, x, y);
+  if (belt) {
+    const nextVal = (simState.dials[belt.dialIndex] + 1) % DIAL_SPEEDS.length;
+    applyDialChange(belt.dialIndex, nextVal);
+  }
+});
+
+// Transport & keyboard controls
+btnPlayPause.addEventListener('click', () => {
+  if (simState.status !== 'running') return;
+  paused = !paused;
+  btnPlayPause.textContent = paused ? 'Play' : 'Pause';
+  updateTelemetry();
+});
+
+btnSpeed.addEventListener('click', () => {
+  simMultiplier = simMultiplier === 1 ? 2 : 1;
+  btnSpeed.textContent = `${simMultiplier}x`;
+});
+
+btnReset.addEventListener('click', () => loadLevel(currentLevelIndex));
+btnOverlayRetry.addEventListener('click', () => loadLevel(currentLevelIndex));
+btnOverlayNext.addEventListener('click', () => {
+  if (currentLevelIndex < LEVELS.length - 1) loadLevel(currentLevelIndex + 1);
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'r' || e.key === 'R') {
+    loadLevel(currentLevelIndex);
+  } else if (e.key === ' ') {
+    e.preventDefault();
+    btnPlayPause.click();
+  } else if (e.key >= '1' && e.key <= '5') {
+    const dIdx = Number(e.key) - 1;
+    if (dIdx < simState.dials.length) {
+      const nextVal = (simState.dials[dIdx] + 1) % DIAL_SPEEDS.length;
+      applyDialChange(dIdx, nextVal);
+    }
+  }
+});
+
+function loop(nowMs) {
+  const rawDt = Math.min(0.1, (nowMs - lastFrameMs) / 1000);
+  lastFrameMs = nowMs;
+
+  if (!paused && simState.status === 'running') {
+    accumulator += rawDt * simMultiplier;
+    while (accumulator >= DT && simState.status === 'running') {
+      stepSim(simState);
+      advanceRenderState(renderState, simState, DT);
+      accumulator -= DT;
+    }
+  } else {
+    advanceRenderState(renderState, simState, rawDt);
+  }
+
+  renderGame(ctx, simState, LEVELS[currentLevelIndex], renderState);
+  updateTelemetry();
+
+  if (simState.status !== 'running' && !overlayShown) {
+    showResultOverlay();
+  }
+
+  requestAnimationFrame(loop);
+}
+
+loadLevel(0);
+requestAnimationFrame(loop);

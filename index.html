@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Canal Belts — Confluence &amp; Floodgate Puzzle</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">CB</span>
+        <div>
+          <h1>Canal Belts</h1>
+          <span class="brand-sub">10-Channel Lock &amp; Confluence Control</span>
+        </div>
+      </div>
+
+      <nav class="level-strip" id="levelStrip" aria-label="Levels 1 to 10"></nav>
+
+      <div class="transport-controls">
+        <button id="btnPlayPause" class="btn btn-primary" title="Space">Pause</button>
+        <button id="btnSpeed" class="btn" title="Toggle 1x / 2x simulation speed">1x</button>
+        <button id="btnReset" class="btn" title="R">Reset</button>
+      </div>
+    </header>
+
+    <section class="brief-bar">
+      <div class="brief-main">
+        <span class="level-badge" id="levelBadge">Level 1</span>
+        <strong id="levelName">Calm channel</strong>
+        <span class="brief-sep">—</span>
+        <span id="levelLesson" class="brief-lesson"></span>
+      </div>
+      <div class="telemetry">
+        <div class="stat">
+          <span class="stat-label">Time</span>
+          <span class="stat-value" id="statTime">0.0s</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Crates</span>
+          <span class="stat-value" id="statCrates">0 / 3</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Status</span>
+          <span class="stat-value" id="statStatus">Running</span>
+        </div>
+      </div>
+    </section>
+
+    <main class="stage-wrap">
+      <canvas id="gameCanvas" width="1000" height="560"></canvas>
+
+      <div id="resultOverlay" class="overlay hidden" role="dialog" aria-live="polite">
+        <div class="overlay-card">
+          <div id="overlayTag" class="overlay-tag">CHANNEL CLEAR</div>
+          <h2 id="overlayTitle">All Crates Delivered</h2>
+          <p id="overlayDesc"></p>
+          <div class="overlay-actions">
+            <button id="btnOverlayRetry" class="btn">Retry (R)</button>
+            <button id="btnOverlayNext" class="btn btn-primary">Next Level</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="dial-deck" id="dialDeck" aria-label="Belt speed dials"></footer>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
