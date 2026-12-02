@@ -3,47 +3,58 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Canal Belts — Confluence &amp; Floodgate Puzzle</title>
+  <title>Canal Belts — Confluence &amp; Floodgate Control</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark">CB</span>
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7h10l4 5-4 5H3" />
+            <path d="M13 12h8" />
+            <circle cx="19" cy="12" r="2" fill="currentColor" />
+          </svg>
+        </div>
         <div>
           <h1>Canal Belts</h1>
-          <span class="brand-sub">10-Channel Lock &amp; Confluence Control</span>
+          <span class="brand-sub">Hydro-Lock &amp; Confluence Dispatch</span>
         </div>
       </div>
 
-      <nav class="level-strip" id="levelStrip" aria-label="Levels 1 to 10"></nav>
+      <div class="level-nav-wrap">
+        <span class="nav-label" id="clearedSummary">0 / 10 Cleared</span>
+        <nav class="level-strip" id="levelStrip" aria-label="Levels 1 to 10"></nav>
+      </div>
 
       <div class="transport-controls">
-        <button id="btnPlayPause" class="btn btn-primary" title="Space">Pause</button>
-        <button id="btnSpeed" class="btn" title="Toggle 1x / 2x simulation speed">1x</button>
-        <button id="btnReset" class="btn" title="R">Reset</button>
+        <button id="btnPlayPause" class="btn btn-primary" title="Pause or resume (Space)">
+          <span class="btn-dot"></span><span id="playPauseLabel">Pause</span>
+        </button>
+        <button id="btnSpeed" class="btn btn-mono" title="Toggle 1x / 2x simulation speed">1x</button>
+        <button id="btnReset" class="btn" title="Restart level (R)">Reset</button>
       </div>
     </header>
 
     <section class="brief-bar">
       <div class="brief-main">
-        <span class="level-badge" id="levelBadge">Level 1</span>
-        <strong id="levelName">Calm channel</strong>
-        <span class="brief-sep">—</span>
+        <span class="level-badge" id="levelBadge">Level 1 / 10</span>
+        <strong id="levelName" class="level-title">Calm channel</strong>
+        <span class="brief-sep" aria-hidden="true">•</span>
         <span id="levelLesson" class="brief-lesson"></span>
       </div>
       <div class="telemetry">
         <div class="stat">
-          <span class="stat-label">Time</span>
+          <span class="stat-label">Elapsed</span>
           <span class="stat-value" id="statTime">0.0s</span>
         </div>
         <div class="stat">
-          <span class="stat-label">Crates</span>
+          <span class="stat-label">Delivered</span>
           <span class="stat-value" id="statCrates">0 / 3</span>
         </div>
         <div class="stat">
-          <span class="stat-label">Status</span>
+          <span class="stat-label">Channel</span>
           <span class="stat-value" id="statStatus">Running</span>
         </div>
       </div>
@@ -51,6 +62,14 @@
 
     <main class="stage-wrap">
       <canvas id="gameCanvas" width="1000" height="560"></canvas>
+
+      <div class="canvas-legend" aria-hidden="true">
+        <span><i class="swatch swatch-stop"></i>0 Stop</span>
+        <span><i class="swatch swatch-creep"></i>1 Creep</span>
+        <span><i class="swatch swatch-cruise"></i>2 Cruise</span>
+        <span><i class="swatch swatch-swift"></i>3 Swift</span>
+        <span class="legend-tip">Click any belt or press <strong>1–5</strong> • <strong>Space</strong> Pause • <strong>R</strong> Reset</span>
+      </div>
 
       <div id="resultOverlay" class="overlay hidden" role="dialog" aria-live="polite">
         <div class="overlay-card">
