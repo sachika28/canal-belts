@@ -11,6 +11,7 @@ import {
   LOGICAL_WIDTH,
   LOGICAL_HEIGHT,
   getViewportTransform,
+  computeBeltControlAnchors,
   createRenderState,
   advanceRenderState,
   renderGame,
@@ -19,19 +20,15 @@ import {
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
+const beltControlsLayerEl = document.getElementById('beltControlsLayer');
 
-const clearedSummaryEl = document.getElementById('clearedSummary');
 const levelStripEl = document.getElementById('levelStrip');
 const levelBadgeEl = document.getElementById('levelBadge');
-const levelNameEl = document.getElementById('levelName');
 const levelLessonEl = document.getElementById('levelLesson');
 const statTimeEl = document.getElementById('statTime');
 const statCratesEl = document.getElementById('statCrates');
-const statStatusEl = document.getElementById('statStatus');
-const dialDeckEl = document.getElementById('dialDeck');
 
 const btnPlayPause = document.getElementById('btnPlayPause');
-const playPauseLabel = document.getElementById('playPauseLabel');
 const btnSpeed = document.getElementById('btnSpeed');
 const btnReset = document.getElementById('btnReset');
 
@@ -45,11 +42,10 @@ const btnOverlayNext = document.getElementById('btnOverlayNext');
 const SOLVED_KEY = 'canal-belts-solved-v1';
 const solvedSet = new Set(JSON.parse(localStorage.getItem(SOLVED_KEY) || '[]'));
 
-const STOP_NAMES = ['Stop', 'Creep', 'Cruise', 'Swift'];
-
 let currentLevelIndex = 0;
 let simState = null;
 let renderState = createRenderState();
+let podAnchors = [];
 let paused = false;
 let simMultiplier = 1;
 let accumulator = 0;
@@ -63,11 +59,15 @@ function syncCanvasDpr() {
   const cssH = Math.max(1, canvas.clientHeight || LOGICAL_HEIGHT);
   const targetW = Math.round(cssW * dpr);
   const targetH = Math.round(cssH * dpr);
+  const resized = cssW !== viewport.cssW || cssH !== viewport.cssH;
   if (canvas.width !== targetW || canvas.height !== targetH) {
     canvas.width = targetW;
     canvas.height = targetH;
   }
   viewport = { cssW, cssH, dpr };
+  if (resized) {
+    positionBeltPods();
+  }
 }
 
 function saveSolved(levelId) {
@@ -81,7 +81,6 @@ function saveSolved(levelId) {
 
 function buildLevelStrip() {
   levelStripEl.innerHTML = '';
-  clearedSummaryEl.textContent = `${solvedSet.size} / ${LEVELS.length} Cleared`;
   LEVELS.forEach((lvl, idx) => {
     const btn = document.createElement('button');
     btn.className = 'lvl-pill';
@@ -94,65 +93,83 @@ function buildLevelStrip() {
   });
 }
 
-function buildDialDeck(level) {
-  dialDeckEl.innerHTML = '';
-  level.dials.forEach((dial, dIdx) => {
-    const card = document.createElement('div');
-    card.className = 'dial-card';
-    card.dataset.dialIndex = String(dIdx);
+function buildBeltControls(level) {
+  beltControlsLayerEl.innerHTML = '';
+  podAnchors = computeBeltControlAnchors(simState, level);
 
-    card.addEventListener('mouseenter', () => {
+  podAnchors.forEach((anchor) => {
+    const dIdx = anchor.dialIndex;
+    const dial = level.dials[dIdx];
+
+    const pod = document.createElement('div');
+    pod.className = 'belt-pod';
+    pod.dataset.dialIndex = String(dIdx);
+    pod.title = `${dial.label} (Key ${dIdx + 1})`;
+
+    pod.addEventListener('mouseenter', () => {
       renderState.hoveredDialIndex = dIdx;
+      syncDialUI();
     });
-    card.addEventListener('mouseleave', () => {
+    pod.addEventListener('mouseleave', () => {
       if (renderState.hoveredDialIndex === dIdx) {
         renderState.hoveredDialIndex = -1;
+        syncDialUI();
       }
     });
 
-    const header = document.createElement('div');
-    header.className = 'dial-header';
-
-    const title = document.createElement('span');
-    title.className = 'dial-title';
-    title.innerHTML = `<span class="dial-key">${dIdx + 1}</span> ${dial.label}`;
-
-    const readout = document.createElement('span');
-    readout.className = 'dial-speed-readout s0';
-    readout.id = `dial-readout-${dIdx}`;
-
-    header.appendChild(title);
-    header.appendChild(readout);
+    const label = document.createElement('span');
+    label.className = 'pod-label';
+    label.innerHTML = `<i class="pod-dot"></i>${anchor.beltId}`;
 
     const stops = document.createElement('div');
-    stops.className = 'dial-stops';
+    stops.className = 'pod-stops';
 
     for (let v = 0; v < DIAL_SPEEDS.length; v++) {
       const btn = document.createElement('button');
-      btn.className = `stop-btn stop-${v}`;
-      btn.innerHTML = `<span>${v}</span><small>${STOP_NAMES[v]}</small>`;
-      btn.title = DIAL_LABELS[v];
+      btn.className = `pod-btn ${v === 0 ? 'is-stop' : 'is-flow'}`;
+      btn.textContent = String(v);
+      btn.title = `${dial.label}: ${DIAL_LABELS[v]}`;
       btn.dataset.value = String(v);
-      btn.addEventListener('click', () => applyDialChange(dIdx, v));
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        applyDialChange(dIdx, v);
+      });
       stops.appendChild(btn);
     }
 
-    card.appendChild(header);
-    card.appendChild(stops);
-    dialDeckEl.appendChild(card);
+    pod.appendChild(label);
+    pod.appendChild(stops);
+    beltControlsLayerEl.appendChild(pod);
   });
+
+  positionBeltPods();
   syncDialUI();
 }
 
+function positionBeltPods() {
+  const { scale, ox, oy } = getViewportTransform(viewport.cssW, viewport.cssH);
+  const pods = beltControlsLayerEl.querySelectorAll('.belt-pod');
+  pods.forEach((pod, idx) => {
+    const anchor = podAnchors[idx];
+    if (!anchor) return;
+    const px = ox + anchor.x * scale;
+    const py = oy + anchor.y * scale;
+    const clampedX = Math.max(96, Math.min(viewport.cssW - 96, px));
+    const clampedY = Math.max(26, Math.min(viewport.cssH - 26, py));
+    pod.style.left = `${clampedX}px`;
+    pod.style.top = `${clampedY}px`;
+  });
+}
+
 function syncDialUI() {
-  const cards = dialDeckEl.querySelectorAll('.dial-card');
-  cards.forEach((card, dIdx) => {
+  const pods = beltControlsLayerEl.querySelectorAll('.belt-pod');
+  pods.forEach((pod) => {
+    const dIdx = Number(pod.dataset.dialIndex);
     const val = simState.dials[dIdx];
-    const readout = card.querySelector('.dial-speed-readout');
-    readout.textContent = `${DIAL_SPEEDS[val]} u/s`;
-    readout.className = `dial-speed-readout s${val}`;
-    card.classList.toggle('highlighted', renderState.hoveredDialIndex === dIdx);
-    card.querySelectorAll('.stop-btn').forEach((btn) => {
+    pod.classList.toggle('state-stop', val === 0);
+    pod.classList.toggle('state-flow', val > 0);
+    pod.classList.toggle('hovered', renderState.hoveredDialIndex === dIdx);
+    pod.querySelectorAll('.pod-btn').forEach((btn) => {
       const bVal = Number(btn.dataset.value);
       btn.classList.toggle('active', bVal === val);
     });
@@ -175,32 +192,18 @@ function loadLevel(index) {
   overlayShown = false;
   overlayEl.classList.add('hidden');
 
-  levelBadgeEl.textContent = `Level ${level.id} / ${LEVELS.length}`;
-  levelNameEl.textContent = level.name;
+  levelBadgeEl.textContent = `L${level.id} · ${level.name}`;
   levelLessonEl.textContent = level.lesson;
-  playPauseLabel.textContent = 'Pause';
+  btnPlayPause.textContent = 'Pause';
 
   buildLevelStrip();
-  buildDialDeck(level);
+  buildBeltControls(level);
   updateTelemetry();
 }
 
 function updateTelemetry() {
   statTimeEl.textContent = `${simState.time.toFixed(1)}s`;
   statCratesEl.textContent = `${simState.deliveredCount} / ${simState.totalCrates}`;
-  if (simState.status === 'won') {
-    statStatusEl.textContent = 'Clear';
-    statStatusEl.style.color = '#38c97a';
-  } else if (simState.status === 'failed') {
-    statStatusEl.textContent = 'Collision';
-    statStatusEl.style.color = '#ef5350';
-  } else if (paused) {
-    statStatusEl.textContent = 'Paused';
-    statStatusEl.style.color = '#f0b44c';
-  } else {
-    statStatusEl.textContent = 'Flowing';
-    statStatusEl.style.color = '#4fc3f7';
-  }
 }
 
 function showResultOverlay() {
@@ -274,8 +277,7 @@ canvas.addEventListener('click', (e) => {
 btnPlayPause.addEventListener('click', () => {
   if (simState.status !== 'running') return;
   paused = !paused;
-  playPauseLabel.textContent = paused ? 'Play' : 'Pause';
-  updateTelemetry();
+  btnPlayPause.textContent = paused ? 'Play' : 'Pause';
 });
 
 btnSpeed.addEventListener('click', () => {
@@ -320,7 +322,7 @@ function loop(nowMs) {
     advanceRenderState(renderState, simState, rawDt);
   }
 
-  renderGame(ctx, simState, LEVELS[currentLevelIndex], renderState, viewport);
+  renderGame(ctx, simState, LEVELS[currentLevelIndex], renderState, viewport, podAnchors);
   updateTelemetry();
 
   if (simState.status !== 'running' && !overlayShown) {
@@ -330,6 +332,12 @@ function loop(nowMs) {
   requestAnimationFrame(loop);
 }
 
+const initialLevelParam = Number(new URLSearchParams(window.location.search).get('level'));
+const startIdx =
+  Number.isInteger(initialLevelParam) && initialLevelParam >= 1 && initialLevelParam <= LEVELS.length
+    ? initialLevelParam - 1
+    : 0;
+
 syncCanvasDpr();
-loadLevel(0);
+loadLevel(startIdx);
 requestAnimationFrame(loop);
