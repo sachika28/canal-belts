@@ -18,6 +18,11 @@ import {
   findBeltAtPoint,
 } from './renderer.js';
 
+const homeScreenEl = document.getElementById('homeScreen');
+const gameShellEl = document.getElementById('gameShell');
+const btnStartGame = document.getElementById('btnStartGame');
+const homeLevelGridEl = document.getElementById('homeLevelGrid');
+
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const beltControlsLayerEl = document.getElementById('beltControlsLayer');
@@ -42,6 +47,7 @@ const btnOverlayNext = document.getElementById('btnOverlayNext');
 const SOLVED_KEY = 'canal-belts-solved-v1';
 const solvedSet = new Set(JSON.parse(localStorage.getItem(SOLVED_KEY) || '[]'));
 
+let inHomeScreen = true;
 let currentLevelIndex = 0;
 let simState = null;
 let renderState = createRenderState();
@@ -78,6 +84,47 @@ function saveSolved(levelId) {
     // Ignore storage quota errors
   }
 }
+
+function buildHomeGrid() {
+  homeLevelGridEl.innerHTML = '';
+  LEVELS.forEach((lvl, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'home-lvl-btn';
+    if (solvedSet.has(lvl.id)) btn.classList.add('solved');
+
+    const num = document.createElement('span');
+    num.className = 'home-lvl-num';
+    num.textContent = solvedSet.has(lvl.id) ? `Level ${lvl.id} ✓` : `Level ${lvl.id}`;
+
+    const name = document.createElement('span');
+    name.className = 'home-lvl-name';
+    name.textContent = lvl.name;
+
+    btn.appendChild(num);
+    btn.appendChild(name);
+    btn.addEventListener('click', () => enterGame(idx));
+    homeLevelGridEl.appendChild(btn);
+  });
+}
+
+function showHomeScreen() {
+  inHomeScreen = true;
+  paused = true;
+  overlayEl.classList.add('hidden');
+  gameShellEl.classList.add('hidden');
+  homeScreenEl.classList.remove('hidden');
+  buildHomeGrid();
+}
+
+function enterGame(index) {
+  inHomeScreen = false;
+  homeScreenEl.classList.add('hidden');
+  gameShellEl.classList.remove('hidden');
+  syncCanvasDpr();
+  loadLevel(index);
+}
+
+btnStartGame.addEventListener('click', () => enterGame(0));
 
 function buildLevelStrip() {
   levelStripEl.innerHTML = '';
@@ -292,6 +339,7 @@ btnOverlayNext.addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', (e) => {
+  if (inHomeScreen) return;
   if (e.key === 'r' || e.key === 'R') {
     loadLevel(currentLevelIndex);
   } else if (e.key === ' ') {
@@ -307,37 +355,37 @@ window.addEventListener('keydown', (e) => {
 });
 
 function loop(nowMs) {
-  syncCanvasDpr();
   const rawDt = Math.min(0.1, (nowMs - lastFrameMs) / 1000);
   lastFrameMs = nowMs;
 
-  if (!paused && simState.status === 'running') {
-    accumulator += rawDt * simMultiplier;
-    while (accumulator >= DT && simState.status === 'running') {
-      stepSim(simState);
-      advanceRenderState(renderState, simState, DT);
-      accumulator -= DT;
+  if (!inHomeScreen && simState) {
+    syncCanvasDpr();
+    if (!paused && simState.status === 'running') {
+      accumulator += rawDt * simMultiplier;
+      while (accumulator >= DT && simState.status === 'running') {
+        stepSim(simState);
+        advanceRenderState(renderState, simState, DT);
+        accumulator -= DT;
+      }
+    } else {
+      advanceRenderState(renderState, simState, rawDt);
     }
-  } else {
-    advanceRenderState(renderState, simState, rawDt);
-  }
 
-  renderGame(ctx, simState, LEVELS[currentLevelIndex], renderState, viewport, podAnchors);
-  updateTelemetry();
+    renderGame(ctx, simState, LEVELS[currentLevelIndex], renderState, viewport, podAnchors);
+    updateTelemetry();
 
-  if (simState.status !== 'running' && !overlayShown) {
-    showResultOverlay();
+    if (simState.status !== 'running' && !overlayShown) {
+      showResultOverlay();
+    }
   }
 
   requestAnimationFrame(loop);
 }
 
 const initialLevelParam = Number(new URLSearchParams(window.location.search).get('level'));
-const startIdx =
-  Number.isInteger(initialLevelParam) && initialLevelParam >= 1 && initialLevelParam <= LEVELS.length
-    ? initialLevelParam - 1
-    : 0;
-
-syncCanvasDpr();
-loadLevel(startIdx);
+if (Number.isInteger(initialLevelParam) && initialLevelParam >= 1 && initialLevelParam <= LEVELS.length) {
+  enterGame(initialLevelParam - 1);
+} else {
+  showHomeScreen();
+}
 requestAnimationFrame(loop);

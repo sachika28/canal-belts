@@ -7,7 +7,32 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <section id="homeScreen" class="home-screen" aria-label="Canal Belts Home">
+    <div class="home-quay home-quay-top" aria-hidden="true"></div>
+    <div class="home-center">
+      <div class="home-card">
+        <div class="home-brand">
+          <div class="brand-mark home-brand-mark" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 7h10l4 5-4 5H3" />
+              <path d="M13 12h8" />
+              <circle cx="19" cy="12" r="2" fill="currentColor" />
+            </svg>
+          </div>
+          <h1 class="home-title">Canal Belts</h1>
+        </div>
+        <p class="home-pitch">Control lock-canal belt speeds, stagger confluences, and thread timed sluice gates.</p>
+        <div class="home-actions">
+          <button id="btnStartGame" class="btn btn-brass home-start-btn">Start</button>
+        </div>
+        <div id="homeLevelGrid" class="home-level-grid" aria-label="Select level 1 to 10"></div>
+      </div>
+    </div>
+    <footer class="home-footer">G0543 · Team T023</footer>
+    <div class="home-quay home-quay-bottom" aria-hidden="true"></div>
+  </section>
+
+  <div class="app-shell hidden" id="gameShell">
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
