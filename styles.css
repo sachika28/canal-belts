@@ -81,7 +81,7 @@ body {
 
 .home-card {
   width: 100%;
-  max-width: 820px;
+  max-width: 940px;
   background: linear-gradient(180deg, #2b2117 0%, #1b140e 100%);
   border: 2px solid var(--brass);
   border-radius: 16px;
