@@ -5,9 +5,9 @@ import {
   sampleBeltPosition,
 } from './sim.js';
 
-export const WORLD_MIN_X = -25;
+export const WORLD_MIN_X = -38;
 export const WORLD_MIN_Y = -12;
-export const LOGICAL_WIDTH = 1055;
+export const LOGICAL_WIDTH = 1070;
 export const LOGICAL_HEIGHT = 590;
 const BELT_WIDTH = 60;
 
@@ -204,7 +204,7 @@ export function computeBeltControlAnchors(simState, level) {
   for (const sp of level.spawners) {
     const b = simState.prepared.beltMap.get(sp.beltId);
     const p = b.points[0];
-    occupied.push({ x: p.x - 14, y: p.y, r: 54 });
+    occupied.push({ x: p.x - 14, y: p.y, r: 68 });
   }
   for (const b of belts) {
     if (b.nextBeltId) {
@@ -798,21 +798,27 @@ function drawEndpoints(ctx, simState, level, renderState) {
     const nextTime = sp.times.find((t) => t > simState.time + 1e-9);
     const remaining = sp.times.filter((t) => t > simState.time + 1e-9).length;
     const soon = nextTime !== undefined && nextTime - simState.time < 1.0;
+    const countdownText =
+      nextTime !== undefined ? `next in ${Math.max(0, nextTime - simState.time).toFixed(1)}s` : 'DONE';
 
     ctx.save();
     ctx.translate(start.x - 14, start.y);
 
+    ctx.font = 'bold 14px "Cascadia Code", Consolas, monospace';
+    const cardW = Math.max(118, Math.ceil(ctx.measureText(countdownText).width) + 22);
+    const halfW = cardW / 2;
+
     if (soon) {
       const glow = 0.28 + 0.22 * Math.sin(renderState.pulseTime * 10);
       ctx.fillStyle = `rgba(242, 177, 52, ${glow})`;
-      roundRect(ctx, -46, -37, 92, 74, 13);
+      roundRect(ctx, -halfW - 5, -37, cardW + 10, 74, 13);
       ctx.fill();
     }
 
     ctx.fillStyle = '#292017';
     ctx.strokeStyle = COLOR_BRASS;
     ctx.lineWidth = 2.8;
-    roundRect(ctx, -41, -32, 82, 64, 10);
+    roundRect(ctx, -halfW, -32, cardW, 64, 10);
     ctx.fill();
     ctx.stroke();
 
@@ -824,11 +830,7 @@ function drawEndpoints(ctx, simState, level, renderState) {
 
     ctx.fillStyle = COLOR_BRASS;
     ctx.font = 'bold 14px "Cascadia Code", Consolas, monospace';
-    ctx.fillText(
-      nextTime !== undefined ? `${Math.max(0, nextTime - simState.time).toFixed(1)}s` : 'DONE',
-      0,
-      7
-    );
+    ctx.fillText(countdownText, 0, 7);
 
     // Crate queue pips
     const maxDots = Math.min(remaining, 4);
