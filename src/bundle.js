@@ -2034,6 +2034,7 @@ const levelLessonEl = document.getElementById('levelLesson');
 const statTimeEl = document.getElementById('statTime');
 const statCratesEl = document.getElementById('statCrates');
 
+const btnHome = document.getElementById('btnHome');
 const btnPlayPause = document.getElementById('btnPlayPause');
 const btnSpeed = document.getElementById('btnSpeed');
 const btnReset = document.getElementById('btnReset');
@@ -2333,6 +2334,7 @@ btnSpeed.addEventListener('click', () => {
   btnSpeed.textContent = `${simMultiplier}x`;
 });
 
+btnHome.addEventListener('click', () => showHomeScreen());
 btnReset.addEventListener('click', () => loadLevel(currentLevelIndex));
 btnOverlayRetry.addEventListener('click', () => loadLevel(currentLevelIndex));
 btnOverlayNext.addEventListener('click', () => {
